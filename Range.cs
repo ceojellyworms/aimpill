@@ -51,9 +51,9 @@ partial class Range : IDisposable {
         wnd=handle;dc=GetDC(wnd);
         byte[] pf=new byte[40];pf[0]=40;pf[2]=1;pf[4]=37;pf[9]=32;pf[23]=24;
         int idx=ChoosePixelFormat(dc,pf);
-        if(idx==0||!SetPixelFormat(dc,idx,pf))throw new Exception("Не удалось выбрать формат OpenGL.");
+        if(idx==0||!SetPixelFormat(dc,idx,pf))throw new Exception("OpenGL pixel format unavailable");
         rc=wglCreateContext(dc);
-        if(rc==IntPtr.Zero||!wglMakeCurrent(dc,rc))throw new Exception("Не удалось запустить OpenGL.");
+        if(rc==IntPtr.Zero||!wglMakeCurrent(dc,rc))throw new Exception("OpenGL unavailable");
         IntPtr swap=wglGetProcAddress("wglSwapIntervalEXT");
         if(swap.ToInt64()>3)((SwapInterval)Marshal.GetDelegateForFunctionPointer(swap,typeof(SwapInterval)))(0);
         W=w;H=h;
@@ -143,13 +143,15 @@ partial class Range : IDisposable {
         for(int k=0;k<4;k++)Wall(k);
         glDisable(2929);
     }
-    public void Scene(double yaw,double pitch){
-        glViewport(0,0,W,H);glClearColor(.47f,.66f,.81f,1);glClear(16640);
+    public void Scene(double yaw,double pitch,Training t){
+        glViewport(0,0,W,H);int sky=new[]{0xdeb5d9,0x243b80,0x76a6db,0x2573be,0x944889,0x78a9cc}[loaded];
+        glClearColor((sky>>16)/255f,((sky>>8)&255)/255f,(sky&255)/255f,1);glClear(16640);
+        if(loaded!=5)Background(t);
         glMatrixMode(5889);glLoadIdentity();
-        double v=.1*Math.Tan(51.5*D)*9/16,u=v*W/H;
+        double v=.1*Math.Tan(51.5*D)*9/16/t.Zoom,u=v*W/H;
         glFrustum(-u,u,-v,v,.1,240);
         glMatrixMode(5888);glLoadIdentity();
-        glRotated(-pitch,1,0,0);glRotated(yaw,0,1,0);glCallList(1);
+        glRotated(-pitch,1,0,0);glRotated(yaw,0,1,0);glTranslated(-t.Strafe,0,0);glCallList(1);glTranslated(t.Strafe,0,0);
     }
     public Bitmap Preview(Profile p,int slot,bool inspect){
         Training t=new Training(p,2,514);
@@ -168,34 +170,28 @@ partial class Range : IDisposable {
     void Screen(){
         glMatrixMode(5889);glLoadIdentity();glOrtho(0,W,H,0,-1,1);glMatrixMode(5888);glLoadIdentity();
     }
-    void Cross(Setup s){
-        Push(W/2,H/2,0);
-        for(int b=s.Border?1:0;b>=0;b--){
-            int c=b==1?0x081521:Setup.Ink[s.Color];
-            int x=-s.Width/2-b,w=s.Width+2*b;
-            if(s.Dot)Rect(x,x,w,w,c);
-            if(s.Length>0)for(int j=0;j<4;j++){
-                Rect(x,s.Gap-b,w,s.Length+2*b,c);
-                glRotated(90,0,0,1);
-            }
-        }
-        Pop();
-    }
     public void Draw(Training t,bool visible){
-        Prepare(t.Style.Map);Scene(t.Yaw,t.Pitch);
-        if(visible && !t.Waiting)Target(t);
+        Prepare(t.Style.Map,t.Style.Graphics);Scene(t.Yaw,t.Pitch,t);
+        if(visible && !t.Waiting && t.Mode!=5)Target(t,t.X,t.Y);
         if(t.Mode==3)Cover(t.Style.Map);
         double age=t.Time-t.HitTime;
-        if(age<.17){
+        if(t.Style.Effects && age<.17){
             glPushMatrix();glRotated(-t.HitX,0,1,0);glRotated(t.HitY,1,0,0);glTranslated(0,0,-20);
             for(int i=0;i<8;i++){glRotated(45,0,0,1);Rect(.19+age*3,-.022,.15,.044,0x72ffde,0,(int)(255-age*1450));}glPopMatrix();
         }
-        Weapon(t);Screen();Cross(t.Style);
+        if(visible && t.Mode==5 && !t.Waiting)
+            foreach(int id in t.Cells)Target(t,Training.GX(id),Training.GY(id));
+        Weapon(t);
+        Screen();Cross(t);
+        if(t.Mode==6 && t.Time-t.MissTime<.21){
+            double f=H*.5*t.Zoom/Math.Tan(51.5*D)*16/9;
+            Disk(W*.5+Math.Tan((t.ImpactYaw-t.Yaw)*D)*f,H*.5-Math.Tan((t.ImpactPitch-t.Pitch)*D)*f,3,0xffc073);
+        }
         if(t.Time-t.MissTime<.11){
             glPushMatrix();glTranslated(W/2,H/2,0);glRotated(45,0,0,1);
             for(int i=0;i<4;i++){Rect(10,-1,5,2,0xff8a82);glRotated(90,0,0,1);}glPopMatrix();
         }
-        if(visible && !t.Waiting && Math.Abs(Training.Wrap(t.X-t.Yaw))>34){
+        if(t.Mode!=5 && visible && !t.Waiting && Math.Abs(Training.Wrap(t.X-t.Yaw))>34){
             int dir=Training.Wrap(t.X-t.Yaw)>0?1:-1;
             glPushMatrix();glTranslated(W/2+dir*W*.27,H/2,0);
             glBegin(4);C(0xffdf96);V(dir*13,0);V(0,-8);V(0,8);glEnd();glPopMatrix();
@@ -203,7 +199,7 @@ partial class Range : IDisposable {
     }
     public void Upload(Bitmap b,int n){
         glBindTexture(3553,n);glTexParameteri(3553,10241,9729);glTexParameteri(3553,10240,9729);
-        if(n==9){glTexParameteri(3553,33169,1);glTexParameteri(3553,10241,9987);}
+        if(n==8 || n==9 || n>=14){glTexParameteri(3553,33169,1);glTexParameteri(3553,10241,9987);}
         var d=b.LockBits(new Rectangle(0,0,b.Width,b.Height),ImageLockMode.ReadOnly,PixelFormat.Format32bppArgb);
         glTexImage2D(3553,0,6408,b.Width,b.Height,0,32993,5121,d.Scan0);b.UnlockBits(d);
     }
@@ -214,6 +210,3 @@ partial class Range : IDisposable {
     }
     public void Flip(){SwapBuffers(dc);}
 }
-
-
-

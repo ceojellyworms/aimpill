@@ -15,20 +15,39 @@ public class Record {
 }
 public class Stats {
     public double Sens, Millis, On, Held, Score;
-    public int Trials, Hits, Shots, First, Over, Under;
+    public int Trials, Hits, Shots, First, Over, Under, MovingShots, StoppedHits;
     public double Accuracy { get {return Trials==0?0:100.0*First/Trials;} }
     public double Mean {get{return Hits==0?0:Millis/Hits;}}
 }
-public class Setup {
+public partial class Setup {
     public int Map=0, Target=0, Paint=0, Color=0, Length=5, Gap=3, Width=2;
+    public int Melee=0, Hands=0, Fps=240, Volume=55, Graphics=1;
+    public bool Effects=true;
+    public double AdsMultiplier=1;
     public bool Dot=false, Border=true, Motion=true;
-    public static readonly string[] Maps={"Японский город","Бангкок","Уединение в горах","Море и пляж","Лос-Анджелес","Полигон"};
-    public static readonly string[] Targets={"Шарики","Персонажи","По очереди"};
-    public static readonly string[] Finishes={"Белый и золото","Графит и лёд","Чёрный и розовый"};
-    public static readonly string[] Weapons={"","Винтовка","Пистолет","Нож"};
+    public int Rifle,Pistol;
+    public static readonly string[] Maps={"japan","bangkok","mntains","beach","LA","polygon"};
+    public static readonly string[] Targets={"orbs","characters","mixed"};
+    public string Weapon(int slot){
+        if(slot==1)return Rifle==0?"Reaver":"Prelude";
+        if(slot==2)return Pistol==0?"Ghost":"revolver";
+        return Melee==0?"karambit":"katana";
+    }
+    public static int[] Defaults(){return new[]{65,68,49,50,51,70,32,27,1,2,82};}
+    public int[] Bindings=Defaults();
+    public void Bind(int action,int code){
+        int prev=Array.IndexOf(Bindings,code);
+        if(prev>=0)Bindings[prev]=Bindings[action];
+        Bindings[action]=code;
+    }
     public static readonly int[] Ink={0x39ffd4,0xffffff,0x95ff32,0xffff44,0xff69c8,0xff4933,0x54aaff,0x10111b};
     public static int Limit(int n,int max,int min=0){return Math.Max(min,Math.Min(max,n));}
     public void Validate(){
+        if(Bindings==null || Bindings.Length!=11 || Bindings.Distinct().Count()!=11 || Bindings.Any(n=>n<1||n>254))Bindings=Defaults();
+        Rifle=Limit(Rifle,1);Pistol=Limit(Pistol,1);
+        Melee=Limit(Melee,1);Hands=Limit(Hands,1);Volume=Limit(Volume,100);Graphics=Limit(Graphics,2);
+        if(!new[]{60,120,165,240,330,500}.Contains(Fps))Fps=240;
+        if(!(AdsMultiplier>=.1 && AdsMultiplier<=3))AdsMultiplier=1;
         Map=Limit(Map,Maps.Length-1);Target=Limit(Target,2);Paint=Limit(Paint,2);
         Color=Limit(Color,Ink.Length-1);Length=Limit(Length,16);Width=Limit(Width,6,1);Gap=Limit(Gap,12);
         if(Length==0)Dot=true;
@@ -39,17 +58,18 @@ public class Profile {
     public int Dpi=1600, Duration=60, Size=1, Mode=1;
     public double Sens=.16;
     public List<Record> History=new List<Record>();
-    static string folder=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"sens");
+    static string folder=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"aimpill");
     static string file=Path.Combine(folder,"profile.xml");
     static XmlSerializer xml=new XmlSerializer(typeof(Profile));
     public static bool Failed;
     public static Profile Read(){
-        if(File.Exists(file)) try {
-            using(var f=File.OpenRead(file)){
+        string load=File.Exists(file)?file:Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"sens","profile.xml");
+        if(File.Exists(load)) try {
+            using(var f=File.OpenRead(load)){
                 var p=(Profile)xml.Deserialize(f);
                 if(p.Style==null)p.Style=new Setup();
                 p.Style.Validate();
-                if(p.Dpi>=100 && p.Dpi<=64000 && p.Sens>=.02 && p.Sens<=5 && p.Mode>=1 && p.Mode<=4 && p.Size>=0 && p.Size<=2 && new[]{30,60,90}.Contains(p.Duration))return p;
+                if(p.Dpi>=100 && p.Dpi<=64000 && p.Sens>=.02 && p.Sens<=5 && p.Mode>=1 && p.Mode<=6 && p.Size>=0 && p.Size<=2 && new[]{30,60,90}.Contains(p.Duration))return p;
             }
         } catch(Exception){}
         return new Profile();
@@ -74,25 +94,30 @@ class Round {
     public List<Trial> Data=new List<Trial>();
     public Round(double s,int k){ Sens=s;Set=k; }
 }
-class Training {
-    public static string[] Names={"Подбор сенсы","Микродоводка","Уровень головы","Выход из-за угла","Слежение"};
-    public static string[] Tips={"Стреляй по голове. После промаха доводи прицел до попадания.","Наводись короткими движениями и стреляй по голове.","Переноси прицел по горизонтали между головами.","Стреляй в голову, когда цель выходит из укрытия.","Зажми ЛКМ и удерживай прицел на движущейся голове."};
+partial class Training {
+    public static string[] Names={"sens finder","micro","headshots","peeks","tracking","flicks","strafes"};
     public static string S(double n){return n.ToString("0.000",CultureInfo.InvariantCulture);}
     public static double Cm(int dpi,double sens){return 914.4/(dpi*sens*.07);}
     public int Mode,Index,Number,Duration,Dpi,Size;
     public Setup Style;
+    public Profile Owner;
     public int Slot=1;
     public double Shot=-100,Equip=-100,Inspect=-100,SwayX,SwayY;
-    public bool Person{get{return Style.Target==1 || (Style.Target==2 && Number%2==0);}}
-    public bool Armed{get{return Slot!=3 && Time-Equip>=.38;}}
+    public bool Person{get{return Mode!=5 && (Style.Target==1 || (Style.Target==2 && Number%2==0));}}
+    double DrawTime{get{return !Style.Motion?.38:Slot==1?1.08:Slot==2?.38:Style.Melee==0?.59:2.24;}}
+    public double ReloadAt=-100;
+    public bool Armed{get{return Slot!=3 && Time-Equip>=DrawTime && Time-ReloadAt>=2.65;}}
+    public void Reload(){
+        if(!Armed || Slot!=1)return;
+        Down=Rmb=false;Inspect=-100;ReloadAt=Time;Play(9);
+    }
     public void Select(int slot){
         if(slot<1 || slot>3 || slot==Slot)return;
-        Down=false;Slot=slot;Shot=Inspect=-100;Equip=Time;
+        Down=Rmb=false;Aim=0;Slot=slot;Play(slot==1 && Style.Rifle==0?6:2);ReloadAt=Shot=Inspect=-100;Equip=Time;
     }
-    public void Look(){if(Time-Equip>=.38)Inspect=Time;}
-    public string Hint{get{
-        if(Slot==3)return "Нож для осмотра. Вернись к стрельбе клавишей 1 или 2.";
-        return Tips[Mode].Replace("голове","цели").Replace("головами","целями").Replace("голову","цель");
+    public void Look(){if(Time-Equip>=DrawTime && Time-ReloadAt>=2.65){
+        if(Slot==3 && Style.Melee==0 && Inspect>=0){Inspect=-100;return;}
+        Rmb=false;Inspect=Time;Play(Slot==1 && Style.Rifle==0?7:3);
     }}
     public double Base,Time,Start,Yaw,Pitch,X,Y,Rad,On,Held,Side;
     public bool Down,Complete;
@@ -111,7 +136,7 @@ class Training {
     Trial target;
     List<Trial[]> layouts=new List<Trial[]>();
     public Training(Profile p,int mode,int seed){
-        Style=p.Style;Mode=mode;Base=p.Sens;Size=mode==0?1:p.Size;Dpi=p.Dpi;Duration=p.Duration;
+        Owner=p;Style=p.Style;Mode=mode;Base=p.Sens;Size=mode==0?1:p.Size;Dpi=p.Dpi;Duration=p.Duration;
         rng=new Random(seed);Rad=new[]{1.14,.84,.59}[Size];
         if(Mode==0){
             Base=Math.Round(Base,3);
@@ -137,8 +162,9 @@ class Training {
         return result;
     }
     public void Reset(){
-        Time=Yaw=Pitch=Start=On=Held=0;Down=false;Complete=false;Number=0;HitTime=MissTime=-10;
-        Shot=Equip=Inspect=-100;SwayX=SwayY=0;Slot=1;
+        Time=Yaw=Pitch=Start=On=Held=0;
+        ResetDrill();Down=false;Complete=false;Number=0;HitTime=MissTime=-10;
+        ReloadAt=Shot=Equip=Inspect=-100;SwayX=SwayY=0;Slot=1;
         Current.Data.Clear();X=Y=0;Spawn();
     }
     void Spawn(){
@@ -152,11 +178,14 @@ class Training {
         }
         if(Mode==2){double a;do{a=rng.NextDouble()*48-24;}while(Math.Abs(a-X)<7);X=a;Y=0;}
         if(Mode==3){Side=rng.Next(2)==0?-1:1;X=Side*18.5;Y=0;}
+        if(Mode==5){Rad=new[]{3.5,2.9,2.36}[Size];X=GX(Cells[0]);Y=GY(Cells[0]);}
+        if(Mode==6){anchor=(rng.NextDouble()-.5)*12;Y=0;UpdateAngle();}
         target.X=X-Yaw;target.Y=Y-Pitch;
     }
     public void Advance(double t){
         if(Complete)return;
         double dt=Math.Max(0,(Mode==0?t:Math.Min(t,Duration))-Time);
+        AdvanceDrill(dt);
         SwayX*=Math.Exp(-dt*12);SwayY*=Math.Exp(-dt*12);
         if(Mode==4 && Down && Armed){Held+=dt;if(Inside)On+=dt;}
         Time+=dt;
@@ -164,7 +193,7 @@ class Training {
             if(target!=null && target.Shots>0)Finish(false);
             Complete=true;return;
         }
-        if(target==null){if(Time>=Start)Spawn();return;}
+        if(target==null){if(Time>=Start && (Mode!=6 || Moved))Spawn();return;}
         double age=Time-Start;
         if(Mode==3)X=Side*(18.5-Math.Min(16.5,age*15));
         if(Mode==4){X=18*Math.Sin(Time*1.38)+4*Math.Sin(Time*3.1);Y=Person?0:3*Math.Sin(Time*1.9);}
@@ -172,16 +201,20 @@ class Training {
     }
     public void Move(int dx,int dy){
         SwayX=Math.Max(-1,Math.Min(1,SwayX+dx*Sens*.006));SwayY=Math.Max(-1,Math.Min(1,SwayY+dy*Sens*.006));
-        Yaw=Wrap(Yaw+dx*.07*Sens);Pitch=Math.Max(-89,Math.Min(89,Pitch-dy*.07*Sens));
+        double step=.07*Sens*(1+Aim*(Style.AdsMultiplier/1.25-1));
+        Yaw=Wrap(Yaw+dx*step);Pitch=Math.Max(-89,Math.Min(89,Pitch-dy*step));
     }
     public void Click(){
         if(!Armed || Complete)return;
-        Inspect=-100;Shot=Time;Down=true;
+        Inspect=-100;Shot=Time;Down=true;Play(Slot==1?(Style.Rifle==0?8:0):1);
         if(Mode==4 || Complete || Waiting)return;
         target.Shots++;
-        if(Inside && (Mode!=3 || Math.Abs(Yaw)<14.3)){
+        bool landed=ResolveShot();
+        if(landed && (Mode!=3 || Math.Abs(Yaw)<14.3)){
+            Play(4);
             HitTime=Time;HitX=X;HitY=Y;
             Finish(true);
+            if(Mode==5)Spawn();
         }else{
             MissTime=Time;
             if(target.Shots==1){
@@ -193,7 +226,9 @@ class Training {
     void Finish(bool hit){
         target.Hit=hit;target.Time=(Time-Start)*1000;
         target.Cost=hit?Math.Min(2800,target.Time+180*(target.Shots-1)):2800;
-        Current.Data.Add(target);target=null;Start=Time+.17;
+        Current.Data.Add(target);
+        if(Mode==6){lastStop=Strafe;Moved=false;}
+        target=null;Start=Time+.17;
         if(Mode==0 && Number==10)Complete=true;
     }
     Stats Aggregate(double value){
@@ -201,7 +236,7 @@ class Training {
         return new Stats{Sens=value,Trials=a.Count,Hits=a.Count(q=>q.Hit),Shots=a.Sum(q=>q.Shots),
             Millis=a.Sum(q=>q.Hit?q.Time:0),First=a.Count(q=>q.Hit&&q.Shots==1),
             Over=a.Count(q=>q.Direction==1),Under=a.Count(q=>q.Direction==-1),
-            Score=a.Count==0?0:a.Average(q=>q.Cost),On=On,Held=Held};
+            MovingShots=MovingShots,StoppedHits=StoppedHits,Score=a.Count==0?0:a.Average(q=>q.Cost),On=On,Held=Held};
     }
     public bool Next(){
         if(Mode!=0)return false;
@@ -224,14 +259,12 @@ class Training {
         double gain=100*(orig.Score-other.Score)/Math.Max(1,orig.Score);
         double check=validation.Where(r=>r.Sens==Base).SelectMany(r=>r.Data).Average(q=>q.Cost)-
             validation.Where(r=>r.Sens!=Base).SelectMany(r=>r.Data).Average(q=>q.Cost);
-        if(orig.Hits<24 || other.Hits<24)rec.Advice="Мало попаданий. Потренируй доводку и повтори тест.";
+        if(orig.Hits<24 || other.Hits<24)rec.Advice="too few hits";
         else if(gain>=5 && check>0 && other.First>=orig.First-2){
             rec.Choice=other.Sens;
-            rec.Advice="Время со штрафами ниже на "+gain.ToString("0")+"%. Преимущество сохранилось в финале.";
-        }else if(gain>=5 && other.First<orig.First-2)rec.Advice="На другой сенсе упала точность первого выстрела. Оставь исходную.";
-        else rec.Advice="Устойчивого выигрыша у другой сенсы нет. Оставь исходную.";
+            rec.Advice=gain.ToString("0")+"% faster";
+        }else if(gain>=5 && other.First<orig.First-2)rec.Advice="lower first-shot accuracy";
+        else rec.Advice="no consistent gain";
         return rec;
     }
 }
-
-

@@ -1,6 +1,6 @@
-﻿import sys, os, struct, pathlib
+﻿import sys, struct, pathlib
 sys.path.insert(0,str(pathlib.Path("checks/modules").resolve()))
-import bpy,numpy as np
+import bpy
 from mathutils import Vector
 src=pathlib.Path("checks/source").resolve()
 def visit(name):
@@ -9,12 +9,35 @@ def visit(name):
     else:
         bpy.ops.wm.read_factory_settings(use_empty=True)
         bpy.ops.import_scene.gltf(filepath=str(src/(name+".glb")))
-    print(name, "ACTIONS",[(a.name,list(a.frame_range))for a in bpy.data.actions][:20])
-    print("IMAGES",[(i.name,i.size[:],bool(i.packed_file))for i in bpy.data.images][:15])
-    print("MATERIAL",[(m.name,list(m.diffuse_color))for m in bpy.data.materials][:14])
-    for ob in list(bpy.context.scene.objects)[:35]:
-        if ob.type=="ARMATURE": print([(b.name,tuple(round(q,3)for q in ob.matrix_world@b.head_local))for b in ob.data.bones][:20])
-        if ob.type!="MESH": continue
-        coords=np.array([list(ob.matrix_world@Vector(v))for v in ob.bound_box])
-        print(ob.name,len(ob.data.vertices),coords.min(0).round(4),coords.max(0).round(4),[m.name for m in ob.material_slots])
-for name in ['gun','knife','katana']:visit(name)
+    print(name, "animation clips:",len(bpy.data.actions))
+    bake(name)
+def bake(name):
+    colors={'Gold':0xffbc2a,'Blue':0x2074ff,'Silver':0xe1e7f2,'Graphite':0x262533,'green light':0x39ffd4,'metall':0xcdd4ea,'GOLD':0xf0af42,'green lenta':0x0d807d,'demon':0xb12138,'pink metall':0xb3577c,'eyes':0x43ffd7,'black kv':0x201c30,'teeth':0xf2eee6,'dark pink mouth':0x4c0d26}
+    data=bytearray()
+    mag=bytearray()
+    for ob in bpy.context.scene.objects:
+        if ob.type!='MESH' or not ob.material_slots:continue
+        # Exclude the separate display stand and scabbard behind the blade.
+        if name=='katana' and max((ob.matrix_world@Vector(v)).y for v in ob.bound_box)>.68:continue
+        mesh=ob.data
+        mesh.calc_loop_triangles()
+        mat=ob.matrix_world
+        uv=mesh.uv_layers.active
+        for tri in mesh.loop_triangles:
+            c=colors.get(ob.material_slots[tri.material_index].name.strip(),0xffffff)
+            for loop in tri.loops:
+                x,y,z=mat@mesh.vertices[mesh.loops[loop].vertex_index].co
+                nx,ny,nz=(mat.to_3x3().inverted().transposed()@mesh.corner_normals[loop].vector).normalized()
+                u,v=uv.data[loop].uv if uv and name=='gun' else (0,0)
+                if name=='gun':
+                    point=(-y-22.282,z-.089,x-91.377)
+                    normal=(-ny,nz,nx)
+                else:
+                    point=(x,z,y)
+                    normal=(nx,nz,ny)
+                dst=mag if name=='gun' and 'Magazine' in ob.name else data
+                dst.extend(struct.pack('<8fI',*point,*normal,u,1-v,c))
+    if name=='gun':pathlib.Path('assets/reavermag.mesh').write_bytes(mag)
+    print(name,len(data)//108)
+    pathlib.Path('assets/'+name+'.mesh').write_bytes(data)
+for name in (sys.argv[1:] or ['gun','knife','katana']):visit(name)

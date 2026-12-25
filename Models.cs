@@ -40,7 +40,11 @@ partial class Range {
                 if(glossy){
                     double spec=Math.Pow(Math.Max(0,-.23*nx+.43*ny-.872*nz),52);
                     double rim=Math.Pow(1-Math.Abs(nz),3);
-                    col=Mix(col,0xffd5da,rim*.68);
+                    double reflect=Math.Pow(Math.Max(0,.64*nx-.53*ny-.556*nz),10);
+                    col=Mix(col,0xffc2e8,.64*rim);
+                    col=Mix(col,0xff7198,.55*reflect);
+                    if(ny<-.15)col=Mix(col,0x660d68,Math.Min(.46,-ny*.45));
+                    if(ny>.35 && ny<.60 && nx>-.42 && nx<-.01 && nz<0)col=Mix(col,0xfff1ee,.40);
                     col=Mix(col,0xffffff,Math.Min(1,spec*1.35));
                 }
                 C(col);V(x+nx*rx,y+ny*ry,z+nz*rz);
@@ -50,75 +54,6 @@ partial class Range {
     static int Mix(int a,int b,double t){
         return ((int)((a>>16)*(1-t)+(b>>16)*t)<<16)+((int)(((a>>8)&255)*(1-t)+((b>>8)&255)*t)<<8)+(int)((a&255)*(1-t)+(b&255)*t);
     }
-    static void Glove(bool support,int metal){
-        int skin=0x202335;
-        Orb(0,0,0,.053,.058,.081,skin);
-        Rail(-.009,-.166,.102,.107,.116,0x151b2a,.45);
-        Rail(-.009,-.109,.106,.112,.018,metal,.45);
-        Rail(-.009,-.085,.106,.113,.025,0x343b51,.45);
-        for(int i=0;i<4;i++){
-            double z=.047-i*.027;
-            Orb(support?-.026:.027,.022,z,.031,.039,.015,i%2==0?0x36394a:0x303443,9);
-            Orb(support?-.043:.043,.027,z,.017,.024,.012,0x51566a,8);
-        }
-        Orb(support?.041:-.042,.035,-.01,.021,.027,.059,0x393e51,10);
-    }
-    static void Trim(double x,double y,double z,double height,double length,double slope,int color){
-        glBegin(7);C(color);V(x,y,z);V(x,y+height,z);V(x,y+height+slope,z+length);V(x,y+slope,z+length);glEnd();
-    }
-    static void Gun(bool pistol,int baseCoat,int gold,int gem){
-        int dark=0x1e2332,black=0x10131e;
-        Rail(0,-.145,.093,.092,pistol?.34:.53,dark);
-        Rail(.014,-.121,.102,.075,pistol?.302:.352,baseCoat);
-        Rail(.054,-.138,.061,.014,pistol?.312:.59,gold);
-        Rail(.065,-.123,.042,.012,pistol?.286:.56,dark);
-        Rail(-.041,-.111,.098,.026,.29,black);
-        for(int i=0;i<2;i++){
-            double x=i==0?-.052:.052;
-            Trim(x,.005,-.118,.009,.124,.014,gold);
-            Trim(x,.019,.006,.009,.094,-.033,gold);
-            Trim(x,-.014,.1,.009,pistol?.075:.125,.018,gold);
-            Trim(x*1.01,.022,-.107,.011,.11,.015,gem);
-            for(int j=0;j<5;j++)Trim(x*1.01,-.02,-.102+j*.016,.021,.007,.006,dark);
-        }
-        Rail(.005,-.156,.084,.085,.029,gold,.42);
-        Rail(.005,-.16,.068,.07,.009,dark,.42);
-        Push(0,.005,-.163);glRotated(45,0,0,1);
-        Block(0,0,0,.036,.036,.006,gold);Block(0,0,-.004,.022,.022,.006,gem);Pop();
-        for(int i=-1;i<=1;i+=2){
-            Block(i*.023,.081,-.099,.016,.029,.03,dark);
-            Block(i*.023,.084,-.115,.009,.01,.004,gem);
-        }
-        Block(0,.082,pistol?.15:.467,.012,.029,.028,dark);
-        Block(0,.085,pistol?.135:.452,.007,.012,.004,gem);
-        Push(0,-.053,-.052);glRotated(-11,1,0,0);
-        Block(0,-.088,0,.061,.19,.085,black);Block(0,-.071,0,.067,.111,.086,gold);
-        Push(.008,-.094,.012);glRotated(49,1,0,0);Glove(false,gold);
-        Rail(-.012,-.68,.125,.129,.538,0x293144,.44);
-        Rail(-.012,-.205,.132,.135,.022,0x414960,.44);Pop();Pop();
-        if(pistol){
-            Rail(.01,.179,.062,.066,.059,black,.55);Rail(.01,.2,.068,.072,.012,gold,.55);
-            return;
-        }
-        Rail(-.01,-.43,.074,.099,.286,black);
-        Rail(.018,-.376,.085,.065,.219,baseCoat);
-        Rail(.018,-.233,.088,.07,.02,gold);
-        Rail(.012,.242,.088,.083,.301,baseCoat);
-        Rail(.012,.231,.094,.091,.022,gold);
-        for(int i=0;i<8;i++){
-            Block(0,.069,.112+i*.04,.054,.014,.021,dark);
-            Trim(-.045,.003,.27+i*.031,.027,.016,.009,black);
-        }
-        Trim(-.045,-.017,.259,.006,.26,.007,gem);
-        Rail(.01,.527,.065,.068,.242,black,.56);
-        Rail(.01,.534,.082,.084,.045,gold,.48);
-        Rail(.01,.678,.076,.079,.12,dark,.4);
-        for(int i=0;i<3;i++)Rail(.01,.704+i*.027,.078,.081,.013,gold,.42);
-        Push(0,-.05,.157);glRotated(-18,1,0,0);Block(0,-.084,0,.074,.194,.128,dark);
-        Block(0,-.134,0,.079,.046,.131,gold);Pop();
-        Push(-.015,-.069,.383);glRotated(-50,0,1,0);glRotated(32,1,0,0);
-        Glove(true,gold);Rail(-.015,-.62,.128,.132,.468,0x2d3146,.37);Pop();
-    }
     static void Ring(double x,double y,double r,double line,int c){
         glBegin(8);
         for(int i=0;i<=48;i++){
@@ -126,82 +61,224 @@ partial class Range {
             C(Shade(c,.92+.31*v));V(x+s*r,y+v*r,0);V(x+s*(r-line),y+v*(r-line),0);
         }glEnd();
     }
-    static void Knife(int coat,int gold,int gem){
-        Push(0,-.03,.024);glRotated(-16,0,1,0);glRotated(44,1,0,0);Glove(false,gold);
-        Rail(-.014,-.46,.103,.119,.32,0x212737,.38);Pop();
-        Block(0,0,0,.044,.194,.032,0x151724);
-        Block(0,.063,-.016,.031,.059,.006,coat);
-        for(int i=0;i<3;i++)Block(0,.045+i*.014,-.021,.024,.005,.006,gold);
-        Ring(0,-.12,.04,.011,gold);
-        Block(.005,.102,0,.084,.019,.036,gold);
-        // Curved edge, spine, bevel and inset are individual faces.
-        double[] xs={-.029,-.05,-.077,-.133,-.212,-.262};
-        double[] ys={.106,.155,.202,.24,.255,.249};
-        double[] widths={.061,.081,.078,.067,.034,0};
-        double[] fac={0,.17,.48,.54,.91,1},depth={0,-.014,-.022,-.022,-.009,0};
-        int[] cols={0xfff9df,coat,gem,0x242637,gold};
-        for(int side=-1;side<=1;side+=2)for(int j=0;j<5;j++){
-            glBegin(8);
-            for(int i=0;i<6;i++)for(int k=j;k<=j+1;k++){
-                double angle=i*.31;
-                C(Shade(cols[j],.82+i*.072));V(xs[i]+Math.Cos(angle)*fac[k]*widths[i],ys[i]+Math.Sin(angle)*fac[k]*widths[i],side*depth[k]*(i==5?0:1));
-            }glEnd();
-        }
-        Disk(.001,.105,.012,0x14182b,-.021);Disk(.001,.105,.006,gem,-.022);
+    // Time (s), lateral, vertical, depth, yaw, pitch, roll. Relative to the grip.
+    static readonly double[,] RifleDraw={
+        {0,.13,-.54,-.05,-10,15,-52},{.15,.048,-.105,.02,-4,40,-24},
+        {.29,.018,-.028,.01,-2,31,-16},{.51,.012,-.021,.02,3,28,-19},
+        {.70,.017,-.015,.035,3,31,-13},{.85,.003,.012,.01,1,6,-5},
+        {1,-.002,-.006,.002,0,-1,1},{1.08,0,0,0,0,0,0}};
+    static readonly double[,] RifleReload={
+        {0,0,0,0,0,0,0},{.18,.042,.032,.056,8,7,-21},
+        {.29,.104,.081,.082,14,9,-35},{.52,.083,.061,.079,10,14,-38},
+        {.76,.087,.07,.07,12,16,-32},{1.08,.056,.046,.048,10,20,-28},
+        {1.26,.051,.035,.068,8,16,-26},{1.43,.061,.092,.03,3,14,-27},
+        {1.63,.023,.084,.056,1,29,-17},{1.81,.008,.036,.03,0,33,3},
+        {2.01,-.011,.023,.019,-2,23,10},{2.24,-.009,.017,.024,-2,22,10},
+        {2.41,.026,-.047,.015,0,0,-1},{2.65,0,0,0,0,0,0}};
+    static readonly double[,] Magazine={
+        {0,0,0,0,0,0,0},{.125,0,0,0,0,0,0},{.28,-.255,-.023,-.026,4,0,-21},
+        {.45,-.327,-.02,-.07,30,-35,-42},{.67,-.23,-.145,-.057,22,-42,-37},
+        {.88,-.274,-.43,-.039,6,-14,-26},{1.05,-.178,-.22,-.035,5,-11,-13},
+        {1.18,-.045,-.114,-.013,2,-3,-5},{1.32,0,0,0,0,0,0}};
+    static readonly double[,] RifleCheck={
+        {0,0,0,0,0,0,0},{.21,-.087,.008,.125,25,4,8},{.45,-.145,.044,.159,53,4,12},
+        {1.28,-.143,.053,.155,55,5,14},{1.65,-.13,.061,.16,39,12,30},
+        {1.96,-.156,.062,.18,29,17,70},{2.25,-.155,.076,.17,26,18,87},
+        {2.89,-.141,.078,.164,27,17,82},{3.17,-.094,-.02,.16,13,9,37},
+        {3.37,.015,-.11,.04,0,-13,-10},{3.63,0,.005,0,0,1,1},{3.8,0,0,0,0,0,0}};
+    static readonly double[,] SwordDraw={
+        {0,.04,-.43,0,0,0,0},{.24,.014,.025,.02,-13,-15,11},
+        {.50,.044,.077,.055,-7,-19,17},{.89,.081,.099,.042,1,-17,18},
+        {1.22,.103,.119,.024,3,-16,23},{1.42,.09,.133,.012,4,-13,28},
+        {1.54,-.022,.052,.075,22,-16,63},{1.68,-.08,.14,.12,-34,54,-38},
+        {1.92,-.021,.122,.11,-52,43,-35},{2.1,.008,-.012,0,0,-4,1},{2.24,0,0,0,0,0,0}};
+    static readonly double[,] SwordCheck={
+        {0,0,0,0,0,0,0},{.31,-.144,.091,.05,12,-27,20},
+        {.73,-.081,.146,.094,16,-24,29},{1.47,.038,.159,.05,21,-24,31},
+        {1.94,.054,.112,.04,16,-17,26},{2.21,-.036,.025,.1,-38,43,33},
+        {2.58,-.18,.162,.13,-35,54,-37},{3,-.069,.043,.09,7,5,-12},{3.31,0,0,0,0,0,0}};
+    static double Curve(double[,] keys,double time,int col){
+        int n=keys.GetLength(0)-1,j=0;
+        while(j<n-1 && time>keys[j+1,0])j++;
+        int l=Math.Max(j-1,0),r=Math.Min(j+2,n);
+        double dt=keys[j+1,0]-keys[j,0],u=Math.Max(0,Math.Min(1,(time-keys[j,0])/dt));
+        double a=keys[j,col],b=keys[j+1,col];
+        double m=(b-keys[l,col])*dt/(keys[j+1,0]-keys[l,0]);
+        double k=(keys[r,col]-a)*dt/(keys[r,0]-keys[j,0]);
+        return a+(b-a)*Ease(u)+u*(1-u)*((1-u)*m-u*k);
     }
-    int built=-1;
     void Weapon(Training t){
-        int i=t.Style.Paint,slot=t.Slot;
-        int coat=new[]{0xd9dced,0x566785,0x463450}[i],metal=new[]{0xf6bd52,0xa9d2ec,0xef79bb}[i],gem=new[]{0x9664ff,0x48fbff,0xffbcf8}[i];
-        if(built!=i*10+slot){
-            built=i*10+slot;glNewList(5,4864);
-            if(slot==3)Knife(coat,metal,gem);else Gun(slot==2,coat,metal,gem);
-            glEndList();
-        }
+        int slot=t.Slot,metal=0xffac65;
         glClear(256);glEnable(2929);
         glMatrixMode(5889);glLoadIdentity();double aspect=(double)W/H;
         glFrustum(-.005625*aspect,.005625*aspect,-.005625,.005625,.01,5);
         glMatrixMode(5888);glLoadIdentity();
         double age=t.Time-t.Shot;
         if(t.Mode==4 && t.Down && t.Armed)age%=slot==1?.105:.21;
-        double recoil=Math.Exp(-age*18)*Math.Sin(Math.Min(1,age/.033)*1.57);
-        double equip=Math.Max(0,1-(t.Time-t.Equip)/.38);
-        // Ease the draw to rest before firing becomes available.
-        equip=equip*equip*(3-2*equip);
-        double look=Math.Max(0,1-Math.Abs((t.Time-t.Inspect-.79)/.79));
-        look=Math.Sin(Math.Min(1,look*2)*1.57);
-        bool blade=slot==3;
-        double z=blade?.51:slot==2?.683:.604;
+        double recoil=t.Style.Motion?Math.Exp(-age*18)*Math.Sin(Math.Min(1,age/.033)*1.57):0;
+        bool blade=slot==3,katana=blade && t.Style.Melee==1;
+        double aim=Ease(t.Aim),sway=t.Style.Motion?(1-aim):0;
         bool motion=t.Style.Motion;
-        if(!motion){equip=0;recoil=0;}
-        glTranslated((blade?.284:.218)-look*.125-(motion?.014*t.SwayX:0),
-            (blade?-.184:slot==2?-.158:-.207)-equip*.51+recoil*.024+look*.095+(motion?.013*t.SwayY:0),-z+recoil*.04-look*.13);
-        glRotated((blade?0:5.5)+look*(blade?21:53),0,1,0);
-        glRotated((blade?0:4)+recoil*(slot==1?4:9)+equip*25-look*5,1,0,0);
-        glRotated((blade?-17:-4)+look*(blade?-24:16)-equip*(blade?345:46),0,0,1);
-        glCallList(5);
-        if(slot!=3){
-            double slide=motion && age<.095?.062*Math.Sin(age*Math.PI/.095):0;
-            Push(0,0,-slide);
-            Block(-.054,.001,-.017,.008,.024,.094,0x151722);
-            Block(-.059,.001,-.035,.004,.014,.042,metal);
-            Pop();
-            if(motion && age<.32){
-                Push(.07+age*1.35,.04+age*1.58-5.3*age*age,.065-age*.52);
-                glRotated(age*1220,1,0,0);glRotated(age*760,0,0,1);
-                Rail(0,0,.014,.014,.04,0xd6a056,.57);
-                Rail(0,0,.016,.016,.004,0xfada85,.57);Pop();
-            }
+        double draw=motion?t.Time-t.Equip:100,inspect=t.Time-t.Inspect;
+        bool checking=t.Inspect>=0;
+        double reload=t.Time-t.ReloadAt;
+        bool loading=slot==1 && reload<2.65 && motion;
+        double x=blade?.265:slot==2?.187:.202,y=blade?-.144:slot==2?-.146:-.179,z=blade?.535:slot==2?.54:.61;
+        if(t.Mode==5 && !blade){y-=.12;x+=.046;}
+        if(katana){x=.268;y=-.167;z=.61;}
+        double yaw=blade?0:6,pitch=blade?0:4,roll=blade?0:-4;
+        if(!blade||katana){
+            double[,] keys=katana?(checking?SwordCheck:SwordDraw):(checking?RifleCheck:RifleDraw);
+            double frame=(checking?inspect:draw)*(slot==2?(checking?1.65:2.84):1);
+            if(loading){keys=RifleReload;frame=reload;}
+            x+=Curve(keys,frame,1);y+=Curve(keys,frame,2);z+=Curve(keys,frame,3);
+            yaw+=Curve(keys,frame,4);pitch+=Curve(keys,frame,5);roll+=Curve(keys,frame,6);
+        }else{
+            double e=1-Ease(draw/.59),p=checking?Ease(inspect/.36):0;
+            x+=.08*e+p*(-.179+.068*Math.Cos(inspect<3?inspect*2*Math.PI/1.5:(inspect-3)*2*Math.PI/1.85));
+            y+=-.39*e+.122*Math.Sin(Math.PI*e)+p*(.048+.036*Math.Sin(inspect*4.3));
+            z+=p*.069;roll+=-36*e+16*p*Math.Sin(inspect*4.3);
         }
-        if(slot!=3 && age<.045){
-            Push(0,.01,slot==1?.804:.243);
+        glTranslated(x*(1-aim)-sway*.014*t.SwayX,y*(1-aim)-aim*.096+recoil*.024+sway*.013*t.SwayY,-z+recoil*.04+aim*.062);
+        glRotated(yaw*(1-aim),0,1,0);
+        glRotated(pitch*(1-aim)+recoil*(slot==1?4:9),1,0,0);
+        glRotated(roll*(1-aim),0,0,1);
+        int hand=t.Style.Hands;
+        if(slot==1){
+            if(t.Style.Rifle==0)Item(0);
+            else{Item(7);Item(9);}
+            double magX=loading?Curve(Magazine,reload,1):0,magY=loading?Curve(Magazine,reload,2):0,magZ=loading?Curve(Magazine,reload,3):0;
+            Push(magX,magY,magZ);
+            if(loading){
+                glTranslated(0,-.165,-.16);
+                glRotated(Curve(Magazine,reload,4),0,1,0);
+                glRotated(Curve(Magazine,reload,5),1,0,0);
+                glRotated(Curve(Magazine,reload,6),0,0,1);
+                glTranslated(0,.165,.16);
+            }
+            Item(t.Style.Rifle==0?14:8);
+            Pop();
+            if(aim>.02)Optic(aim);
+            double reach=Ease((draw-.22)/.43);
+            if(loading){
+                double pick=Ease(reload/.16)*(1-Ease((reload-1.42)/.51));
+                double bolt=Ease((reload-1.41)/.28)*(1-Ease((reload-1.86)/.32));
+                Push(-.043+pick*magX,-.043+pick*(magY-.122)+.077*bolt,.36+pick*(magZ-.2)-.28*bolt);
+            }else Push(-.043-(1-reach)*.102,-.043+(1-reach)*.147,.36-(1-reach)*.25);
+            Hand(hand,true);Pop();
+            Push(.053,-.094,-.04);Hand(hand,false);Pop();
+        }else if(slot==2){
+            if(t.Style.Pistol==0){Item(10);Item(11);Item(12);}else Item(13);
+            Push(.043,-.081,-.024);Hand(hand,false);Pop();
+        }else if(katana){
+            glRotated(8,0,1,0);glRotated(22,1,0,0);glRotated(-24,0,0,1);
+            Push(0,0,0);glScaled(.061,.061,.061);glTranslated(-3.9,-1.03,.067);Item(2);Pop();
+            Push(.032,-.014,-.008);Hand(hand,false);Pop();
+            double off=checking?inspect:draw;
+            if(off<1.6){
+                Push(-.17-.52*Ease(off/1.48),-.033-.4*Ease((off-1.24)/.36),0);Hand(hand,true,true);Pop();
+            }
+        }else{
+            double spin=360*(1-Ease((draw-.055)/.51));
+            if(checking){
+                // First loop repeats after 90 frames. The second uses a 111-frame wrist roll.
+                double f=inspect*60;
+                double cycle=f<180?f%90:(f-180)%111;
+                double turns=f<180?5*cycle/90:7*cycle/111;
+                spin-=360*(turns-.04*Math.Sin(turns*2*Math.PI));
+                glRotated(30*Math.Sin(2*Math.PI*cycle/(f<180?90:111)),0,1,0);
+            }
+            Push(-.003,.036,.023);glRotated(-61+spin,0,0,1);
+            if(t.Style.Effects && (checking || draw<.565)){
+                double arc=checking?2.75:2.1*Math.Sin(Math.PI*Ease((draw-.055)/.51));
+                glBegin(8);
+                for(int j=0;j<=42;j++){
+                    double progress=j/42.0,a=3.414+arc*progress;
+                    double c=Math.Cos(a),s=Math.Sin(a);
+                    C(0x9eb7ff,0);V(.214*c,.214*s,.011);
+                    C(0xffda86,(int)(155*(1-progress)*(1-progress)));V(.317*c,.317*s,.011);
+                }
+                glEnd();
+            }
+            glScaled(.47,-.47,.47);glTranslated(-.263,-.019,.005);Item(1);Pop();
+            Push(.029,.002,-.008);Hand(hand,false);Pop();
+            Push(-.51,-.092,.1);Hand(hand,true,true);Pop();
+        }
+        if(slot!=3 && motion && age<.30){
+            Push(.07+age*1.35,.04+age*1.58-5.3*age*age,.065-age*.52);
+            glRotated(age*1220,1,0,0);glRotated(age*760,0,0,1);
+            Rail(0,0,.014,.014,.04,0xd6a056,.57);
+            Rail(0,0,.016,.016,.004,0xfada85,.57);Pop();
+        }
+        if(slot!=3 && age<.041 && t.Style.Effects){
+            Push(0,0,slot==1?.801:t.Style.Pistol==0?.497:.316);
             for(int k=0;k<6;k++){
                 glRotated(60,0,0,1);
-                glBegin(4);C(0xfff5ba,220);V(-.025,0);V(.025,0);C(metal,0);V(.01,.135,.062);glEnd();
+                glBegin(4);C(0xfff5ba,190);V(-.025,0);V(.025,0);C(metal,0);V(.01,.135,.062);glEnd();
             }
-            Orb(0,0,.038,.045,.045,.06,0xffef99,8);Pop();
+            Orb(0,0,.038,.034,.034,.06,0xffef99,8);Pop();
         }
         glDisable(2929);
     }
+    static void Optic(double k){
+        Push(0,.096,.067);
+        glScaled(k,k,k);
+        for(int i=0;i<2;i++){
+            int d=i==0?-1:1;
+            glBegin(8);
+            for(int j=0;j<=32;j++){
+                double a=(j/32.0-.5)*Math.PI*.82;
+                C(0x161225);V(d*.070*Math.Cos(a),.060*Math.Sin(a));
+                C(0x776b8d);V(d*.063*Math.Cos(a),.053*Math.Sin(a));
+            }
+            glEnd();
+            Rect(d*.045-.006,-.003,.012,.003,0xe5a6ff,-.001);
+            Push(d*.032,-.050,.01);glRotated(d*28,0,0,1);Block(0,-.013,0,.014,.042,.024,0x383242);Pop();
+        }
+        Pop();
+    }
+    static double Ease(double k){k=Math.Max(0,Math.Min(1,k));return k*k*(3-2*k);}
+    static readonly string[] files={"gun","knife","katana","jettR","jettL","cloveR","cloveL","prelude","mag","blue","ghost","silencer","sight","revolver","reavermag","jettOpen","cloveOpen"};
+    static readonly string[] skins={"reaver",null,null,"jett","jett","clove","clove","prelude","mag",null,"ghost","silencer",null,null,"reaver","jett","clove"};
+    bool[] compiled=new bool[files.Length];
+    void Item(int id){
+        if(!compiled[id]){
+            int tex=14+Array.IndexOf(skins,skins[id]);
+            bool textured=skins[id]!=null;
+            if(textured && !compiled[tex-14])Load(skins[id]+".png",tex);
+            string file=files[id]+".mesh";
+            using(var src=System.Reflection.Assembly.GetExecutingAssembly().GetManifestResourceStream(file))
+            using(var reader=new System.IO.BinaryReader(src)){
+                glNewList(20+id,4864);
+                if(textured){glEnable(3553);glBindTexture(3553,tex);}
+                glBegin(4);
+                while(src.Position<src.Length){
+                    float x=reader.ReadSingle(),y=reader.ReadSingle(),z=reader.ReadSingle();
+                    float nx=reader.ReadSingle(),ny=reader.ReadSingle(),nz=reader.ReadSingle();
+                    float u=reader.ReadSingle(),v=reader.ReadSingle();int col=reader.ReadInt32();
+                    double key=Math.Max(0,.84*ny-.43*nx-.28*nz);
+                    double rim=Math.Pow(Math.Max(0,.64*ny+.77*nx),6);
+                    if(textured){C(Shade(0xffffff,.83+key*.36));glTexCoord2f(u,v);}
+                    else C(Mix(Shade(col,.58+.49*key+.18*Math.Abs(nz)),0xfff3ef,.54*rim));
+                    V(x,y,z);
+                }
+                glEnd();if(textured)glDisable(3553);glEndList();
+            }
+            compiled[id]=true;
+        }
+        glCallList(20+id);
+    }
+    [DllImport(GL)]static extern void glGetDoublev(int name,[Out] double[] values);
+    readonly double[] grip=new double[16];
+    void Hand(int skin,bool left,bool relaxed=false){
+        // Keep the palm attached to the local grip and the elbow outside the view.
+        glGetDoublev(2982,grip);
+        double x=grip[12],y=grip[13],z=-grip[14],side=left?-1:1;
+        double dx=x-side*.43,dy=y+.52,dz=Math.Max(.22,z-.19);
+        glLoadIdentity();Push(x,y,z);
+        glRotated(-Math.Atan2(dx,dz)/D,0,1,0);
+        glRotated(Math.Atan2(dy,Math.Sqrt(dx*dx+dz*dz))/D,1,0,0);
+        glRotated(relaxed?32:left?-8:-10,0,0,1);
+        Item(relaxed?15+skin:3+skin*2+(left?1:0));Pop();
+    }
 }
-
